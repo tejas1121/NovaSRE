@@ -1,0 +1,12 @@
+name: CD Pipeline
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  sync-argocd:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger ArgoCD sync
+        run: echo 'Notify ArgoCD to sync changes from Git'
