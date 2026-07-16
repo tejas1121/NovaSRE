@@ -1,1 +1,15 @@
-// TODO: Configure Axios for backend API requests.
+import axios from 'axios';
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    console.error('API request failed:', error.message);
+    return Promise.reject(error);
+  }
+);
+
+export default api;
