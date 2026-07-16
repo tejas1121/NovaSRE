@@ -1,5 +1,7 @@
-FROM node:20-alpine
+FROM node:18-alpine
 WORKDIR /app
-COPY . /app
+COPY package.json ./
 RUN npm install
+COPY src/ ./src
+EXPOSE 5000
 CMD ["node", "src/app.js"]
