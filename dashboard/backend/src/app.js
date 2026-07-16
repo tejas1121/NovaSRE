@@ -36,6 +36,7 @@ setupIncidentSocket(io);
 
 const port = Number(process.env.PORT || 5000);
 const mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/novasre';
+let fallbackUsed = false;
 
 mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 })
   .then(() => {
@@ -44,6 +45,19 @@ mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 })
   .catch((error) => {
     console.error('MongoDB connection failed:', error.message);
   });
+
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE' && !fallbackUsed) {
+    fallbackUsed = true;
+    const fallbackPort = port + 1;
+    console.warn(`Port ${port} is busy; trying ${fallbackPort} instead.`);
+    server.listen(fallbackPort, () => {
+      console.log(`NovaSRE Backend running on port ${fallbackPort}`);
+    });
+  } else {
+    throw error;
+  }
+});
 
 server.listen(port, () => {
   console.log(`NovaSRE Backend running on port ${port}`);
