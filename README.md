@@ -90,7 +90,7 @@ Before starting, install:
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/your-username/NovaSRE.git
+git clone https://github.com/tejas1121/NovaSRE.git
 cd NovaSRE
 ```
 
@@ -98,7 +98,7 @@ cd NovaSRE
 
 ```bash
 aws configure
-export AWS_REGION=us-east-1
+export AWS_REGION=ap-south-1
 ```
 
 ### 3. Provision infrastructure with Terraform
