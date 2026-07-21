@@ -1,5 +1,8 @@
-FROM python:3.10-slim
+FROM python:3.11-slim
 WORKDIR /app
-COPY . /app
+COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
-CMD ["python", "app.py"]
+COPY app.py ./
+EXPOSE 5001
+ENV PORT=5001 SERVICE_NAME=user-service
+CMD ["gunicorn", "--bind", "0.0.0.0:5001", "--workers", "2", "app:app"]
