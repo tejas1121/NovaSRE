@@ -29,7 +29,8 @@ spec:
     spec:
       containers:
         - name: product-service
-          image: <AWS_ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/novasre/product-service:latest
+          image: <AWS_ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/novasre/product-service:v1.0.0
+          imagePullPolicy: Always
           ports:
             - containerPort: 5003
               name: http

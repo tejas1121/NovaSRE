@@ -29,7 +29,8 @@ spec:
     spec:
       containers:
         - name: order-service
-          image: <AWS_ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/novasre/order-service:latest
+          image: <AWS_ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/novasre/order-service:v1.0.0
+          imagePullPolicy: Always
           ports:
             - containerPort: 5002
               name: http
