@@ -8,7 +8,7 @@ metadata:
     project: novasre
     version: "1.0.0"
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: product-service
@@ -29,7 +29,7 @@ spec:
     spec:
       containers:
         - name: product-service
-          image: <AWS_ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/novasre/product-service:v1.0.0
+          image: 509784656488.dkr.ecr.ap-south-1.amazonaws.com/novasre/product-service:v1.0.0
           imagePullPolicy: Always
           ports:
             - containerPort: 5003
@@ -39,11 +39,11 @@ spec:
                 name: product-service-config
           resources:
             requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
               cpu: "100m"
               memory: "128Mi"
-            limits:
-              cpu: "250m"
-              memory: "256Mi"
           livenessProbe:
             httpGet:
               path: /health
