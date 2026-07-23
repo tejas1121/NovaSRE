@@ -1,4 +1,52 @@
-apiVersion: v1
+﻿apiVersion: v1
 kind: ConfigMap
 metadata:
   name: product-service-config
+  namespace: default
+  labels:
+    app: product-service
+    project: novasre
+
+data:
+  PORT: "5003"
+  SERVICE_NAME: "product-service"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
+  LOG_LEVEL: "INFO"
+  INITIAL_DATA: |
+    [
+      {
+        "id": 1,
+        "name": "Laptop Pro",
+        "price": 75000,
+        "stock": 15,
+        "category": "electronics"
+      },
+      {
+        "id": 2,
+        "name": "4K Monitor",
+        "price": 25000,
+        "stock": 8,
+        "category": "electronics"
+      },
+      {
+        "id": 3,
+        "name": "Mechanical Keyboard",
+        "price": 3500,
+        "stock": 42,
+        "category": "accessories"
+      },
+      {
+        "id": 4,
+        "name": "Wireless Mouse",
+        "price": 1500,
+        "stock": 60,
+        "category": "accessories"
+      },
+      {
+        "id": 5,
+        "name": "USB-C Hub",
+        "price": 2500,
+        "stock": 25,
+        "category": "accessories"
+      }
+    ]

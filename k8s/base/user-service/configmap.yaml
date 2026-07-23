@@ -2,3 +2,33 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: user-service-config
+  namespace: default
+  labels:
+    app: user-service
+    project: novasre
+data:
+  PORT: "5001"
+  SERVICE_NAME: "user-service"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
+  LOG_LEVEL: "INFO"
+  INITIAL_DATA: |
+    [
+      {
+        "id": 1,
+        "name": "Tejas Burkul",
+        "email": "tejas@novasre.com",
+        "role": "admin"
+      },
+      {
+        "id": 2,
+        "name": "ML Partner",
+        "email": "ml@novasre.com",
+        "role": "engineer"
+      },
+      {
+        "id": 3,
+        "name": "MERN Partner",
+        "email": "mern@novasre.com",
+        "role": "engineer"
+      }
+    ]
