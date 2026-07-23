@@ -1,4 +1,39 @@
-apiVersion: v1
+﻿apiVersion: v1
 kind: ConfigMap
 metadata:
   name: order-service-config
+  namespace: default
+  labels:
+    app: order-service
+    project: novasre
+
+data:
+  PORT: "5002"
+  SERVICE_NAME: "order-service"
+  USER_SERVICE_URL: "http://user-service:5001"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
+  LOG_LEVEL: "INFO"
+  INITIAL_DATA: |
+    [
+      {
+        "id": 1,
+        "user_id": 1,
+        "product": "Laptop",
+        "amount": 75000,
+        "status": "delivered"
+      },
+      {
+        "id": 2,
+        "user_id": 2,
+        "product": "Monitor",
+        "amount": 25000,
+        "status": "processing"
+      },
+      {
+        "id": 3,
+        "user_id": 1,
+        "product": "Keyboard",
+        "amount": 3500,
+        "status": "pending"
+      }
+    ]
