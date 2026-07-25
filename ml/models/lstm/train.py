@@ -1,5 +1,11 @@
 import numpy as np
 import pandas as pd
+import os
+import sys
+
+print("Python:", sys.executable)
+print("Working directory:", os.getcwd())
+print("PATH:", os.environ.get("PATH", "")[:500])  # first 500 chars
 import tensorflow as tf
 from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import LSTM, Dense, Dropout, Input
