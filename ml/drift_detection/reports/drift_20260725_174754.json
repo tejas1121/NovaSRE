@@ -1,0 +1,19 @@
+{
+  "drift_detected": true,
+  "psi_scores": {
+    "cpu_usage": 2.2951,
+    "memory_usage": 0.0096,
+    "latency_ms": 1.4181,
+    "error_rate": 0.0369
+  },
+  "max_psi": 2.2951,
+  "drifted_features": [
+    "cpu_usage",
+    "latency_ms"
+  ],
+  "recommendation": "retrain",
+  "action": "Trigger model retraining immediately",
+  "checked_at": "2026-07-25T17:47:54.963134",
+  "reference_samples": 4320,
+  "current_samples": 500
+}

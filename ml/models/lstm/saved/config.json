@@ -1,0 +1,13 @@
+{
+  "sequence_length": 30,
+  "features": [
+    "cpu_usage",
+    "memory_usage",
+    "latency_ms",
+    "error_rate"
+  ],
+  "threshold": 0.005,
+  "trained_at": "2026-07-25T17:30:21.246308",
+  "best_val_loss": 0.001,
+  "epochs_trained": 30
+}

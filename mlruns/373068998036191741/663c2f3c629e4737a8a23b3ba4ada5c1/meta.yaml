@@ -1,0 +1,15 @@
+artifact_uri: file:///C:/Users/Tejas%20Burkul/Desktop/final_year/NovaSRE/mlruns/373068998036191741/663c2f3c629e4737a8a23b3ba4ada5c1/artifacts
+end_time: 1784949480652
+entry_point_name: ''
+experiment_id: '373068998036191741'
+lifecycle_stage: active
+run_id: 663c2f3c629e4737a8a23b3ba4ada5c1
+run_name: isolation_forest_20260725_084735
+run_uuid: 663c2f3c629e4737a8a23b3ba4ada5c1
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1784949456976
+status: 3
+tags: []
+user_id: Tejas Burkul

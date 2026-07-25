@@ -1,221 +1,479 @@
-import pandas as pd
-import numpy as np
-from sklearn.ensemble import IsolationForest
-from sklearn.preprocessing import StandardScaler
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import classification_report, roc_auc_score, confusion_matrix, accuracy_score, precision_score, recall_score, f1_score
-import mlflow
-import mlflow.sklearn
-import joblib
-import os
+"""
+NovaSRE - Isolation Forest Training
+
+Trains an Isolation Forest model on Kubernetes metrics and logs the
+training process to MLflow.
+
+Run:
+    python ml/models/isolation_forest/train.py
+
+View MLflow:
+    mlflow ui --port 5050
+"""
+
+from __future__ import annotations
+
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Tuple, Dict, Any
 
-# Configure logging
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+import joblib
+import mlflow
+import mlflow.sklearn
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import IsolationForest
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+# ---------------------------------------------------------------------
+# Logging
+# ---------------------------------------------------------------------
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(levelname)s:%(name)s:%(message)s",
+)
+
 logger = logging.getLogger(__name__)
 
-# Config section
+# ---------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------
+
 BASE_DIR = Path(__file__).resolve().parents[2]
+
 DATA_PATH = BASE_DIR / "data" / "sample_data" / "metrics.csv"
-MODEL_OUTPUT_DIR = Path(__file__).resolve().parent / "saved"
+
+MODEL_OUTPUT_DIR = (
+    BASE_DIR
+    / "models"
+    / "isolation_forest"
+    / "saved"
+)
+
+# ---------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------
+
+FEATURE_COLUMNS = [
+    "cpu_usage",
+    "memory_usage",
+    "latency_ms",
+    "error_rate",
+]
+
+TARGET_COLUMN = "is_anomaly"
+
 CONTAMINATION = 0.05
 RANDOM_STATE = 42
-FEATURE_COLUMNS = ["cpu_usage", "memory_usage", "latency_ms", "error_rate"]
+TEST_SIZE = 0.20
+
 MLFLOW_EXPERIMENT_NAME = "novasre-anomaly-detection"
 
-def load_and_preprocess_data(data_path: Path) -> Tuple[pd.DataFrame, pd.Series, StandardScaler]:
-    """
-    Load data from metrics.csv, drop missing values, split features and labels,
-    normalize latency, and fit a StandardScaler on the features.
-    
-    Args:
-        data_path: Path to the metrics.csv file.
-        
-    Returns:
-        A tuple of (X_scaled_df, y, fitted_scaler) where X_scaled_df is a DataFrame
-        containing the scaled features, y is the Series of labels, and fitted_scaler
-        is the StandardScaler trained on the entire feature set (before split, or we fit on train).
-        Wait, we will return the raw preprocessed X and y, and fit the scaler during train/test split.
-    """
-    if not data_path.exists():
-        raise FileNotFoundError(f"Dataset not found at {data_path}")
-        
-    logger.info(f"Loading dataset from {data_path}")
-    df = pd.read_csv(data_path)
-    
-    # Drop missing values in feature or label columns
-    cols_to_check = FEATURE_COLUMNS + ["is_anomaly"]
-    initial_len = len(df)
-    df = df.dropna(subset=cols_to_check)
-    dropped_count = initial_len - len(df)
-    if dropped_count > 0:
-        logger.warning(f"Dropped {dropped_count} rows with missing values.")
-        
-    X = df[FEATURE_COLUMNS].copy()
-    y = df["is_anomaly"].copy()
-    
-    # Normalize latency (divide by 5000 max as specified)
-    logger.info("Normalizing latency_ms by dividing by 5000")
-    X["latency_ms"] = X["latency_ms"] / 5000.0
-    
-    return X, y
+# ---------------------------------------------------------------------
+# Data Loading
+# ---------------------------------------------------------------------
 
-def train_isolation_forest(X_train: np.ndarray, contamination: float, random_state: int) -> IsolationForest:
+
+def load_and_preprocess():
     """
-    Train an Isolation Forest model on the training features.
-    
-    Args:
-        X_train: Scaled training features.
-        contamination: The proportion of outliers in the data set.
-        random_state: Random state seed.
-        
-    Returns:
-        Trained IsolationForest model.
+    Load metrics dataset and preprocess features.
+
+    Returns
+    -------
+    X : pd.DataFrame
+        Feature matrix.
+
+    y : pd.Series
+        Labels.
+
+    scaler : StandardScaler
+        Fitted scaler.
     """
-    logger.info(f"Training Isolation Forest with contamination={contamination}, random_state={random_state}")
+
+    logger.info(f"Loading data from {DATA_PATH}")
+
+    if not DATA_PATH.exists():
+        raise FileNotFoundError(
+            f"Dataset not found:\n{DATA_PATH}"
+        )
+
+    df = pd.read_csv(DATA_PATH)
+
+    logger.info("Loaded %d rows", len(df))
+
+    df = df.dropna(
+        subset=FEATURE_COLUMNS + [TARGET_COLUMN]
+    )
+
+    logger.info(
+        "Rows after dropping missing values: %d",
+        len(df),
+    )
+
+    X = df[FEATURE_COLUMNS].copy()
+    y = df[TARGET_COLUMN].copy()
+
+    logger.info(
+        "Label distribution: %s",
+        y.value_counts().to_dict(),
+    )
+
+    # Normalize latency
+    X["latency_ms"] = X["latency_ms"] / 5000.0
+
+    scaler = StandardScaler()
+
+    X_scaled = scaler.fit_transform(X)
+
+    X_scaled = pd.DataFrame(
+        X_scaled,
+        columns=FEATURE_COLUMNS,
+    )
+
+    logger.info(
+        "Feature matrix shape: %s",
+        X_scaled.shape,
+    )
+
+    return X_scaled, y, scaler
+
+
+# ---------------------------------------------------------------------
+# Model Training
+# ---------------------------------------------------------------------
+
+
+def train_isolation_forest(
+    X_train: pd.DataFrame,
+) -> IsolationForest:
+    """
+    Train Isolation Forest.
+    """
+
+    logger.info(
+        "Training Isolation Forest..."
+    )
+
     model = IsolationForest(
         n_estimators=100,
-        contamination=contamination,
-        random_state=random_state,
-        n_jobs=-1
+        contamination=CONTAMINATION,
+        random_state=RANDOM_STATE,
+        max_samples="auto",
+        n_jobs=-1,
+        verbose=1,
     )
+
     model.fit(X_train)
+
+    logger.info("Training complete")
+
     return model
 
-def evaluate_model(model: IsolationForest, X_test: np.ndarray, y_test: pd.Series) -> Dict[str, Any]:
+
+# ---------------------------------------------------------------------
+# Evaluation
+# ---------------------------------------------------------------------
+
+
+def evaluate_model(
+    model: IsolationForest,
+    X_test: pd.DataFrame,
+    y_test: pd.Series,
+):
     """
-    Evaluate the trained Isolation Forest model on test features and labels.
-    
-    Args:
-        model: Trained Isolation Forest model.
-        X_test: Scaled test features.
-        y_test: True labels.
-        
-    Returns:
-        Dictionary of calculated metrics.
+    Evaluate model performance.
     """
-    # model.predict returns -1 for anomaly, 1 for normal
-    raw_preds = model.predict(X_test)
-    y_pred = np.where(raw_preds == -1, 1, 0)
-    
-    accuracy = accuracy_score(y_test, y_pred)
-    precision = precision_score(y_test, y_pred, zero_division=0)
-    recall = recall_score(y_test, y_pred, zero_division=0)
-    f1 = f1_score(y_test, y_pred, zero_division=0)
-    
-    # Isolation forest anomaly score (more negative = more anomalous)
-    # The decision function returns negative values for anomalies, positive for normal
-    # We can use the negative decision function or prediction probability for ROC-AUC
-    # Let's use the negative decision function values (higher value = more anomalous)
-    scores = -model.decision_function(X_test)
-    try:
-        roc_auc = roc_auc_score(y_test, scores)
-    except Exception as e:
-        logger.warning(f"Failed to calculate decision-score ROC AUC ({e}). Using binary predictions.")
-        roc_auc = roc_auc_score(y_test, y_pred)
-        
-    clf_report = classification_report(y_test, y_pred, output_dict=False)
-    conf_matrix = confusion_matrix(y_test, y_pred)
-    
+
+    logger.info("Evaluating model...")
+
+    predictions = model.predict(X_test)
+
+    y_pred = np.where(
+        predictions == -1,
+        1,
+        0,
+    )
+
+    accuracy = accuracy_score(
+        y_test,
+        y_pred,
+    )
+
+    precision = precision_score(
+        y_test,
+        y_pred,
+        zero_division=0,
+    )
+
+    recall = recall_score(
+        y_test,
+        y_pred,
+        zero_division=0,
+    )
+
+    f1 = f1_score(
+        y_test,
+        y_pred,
+        zero_division=0,
+    )
+
+    anomaly_scores = -model.decision_function(
+        X_test
+    )
+
+    roc_auc = roc_auc_score(
+        y_test,
+        anomaly_scores,
+    )
+
+    cm = confusion_matrix(
+        y_test,
+        y_pred,
+    )
+
+    logger.info("\n%s", "=" * 80)
+    logger.info("CLASSIFICATION REPORT")
+    logger.info("\n%s", classification_report(
+        y_test,
+        y_pred,
+    ))
+
+    logger.info("CONFUSION MATRIX")
+    logger.info("\n%s", cm)
+
+    logger.info(
+        "TN=%d FP=%d",
+        cm[0, 0],
+        cm[0, 1],
+    )
+
+    logger.info(
+        "FN=%d TP=%d",
+        cm[1, 0],
+        cm[1, 1],
+    )
+
+    logger.info("%s\n", "=" * 80)
+
     return {
         "accuracy": accuracy,
         "precision": precision,
         "recall": recall,
         "f1": f1,
         "roc_auc": roc_auc,
-        "classification_report": clf_report,
-        "confusion_matrix": conf_matrix
     }
+# ---------------------------------------------------------------------
+# Main Training Pipeline
+# ---------------------------------------------------------------------
+
 
 def main() -> None:
-    """Main training flow with MLflow tracking and local artifact saving."""
-    logger.info("Starting Isolation Forest training for NovaSRE...")
-    
+    """Main training pipeline."""
+
+    logger.info("\n" + "=" * 80)
+    logger.info("NovaSRE ISOLATION FOREST TRAINING")
+    logger.info("=" * 80)
+    logger.info("MLflow UI: mlflow ui --port 5050\n")
+
     try:
-        # Load and preprocess
-        X, y = load_and_preprocess_data(DATA_PATH)
-        
-        # Train/test split
+        # -----------------------------------------------------------------
+        # Load dataset
+        # -----------------------------------------------------------------
+
+        X, y, scaler = load_and_preprocess()
+
         X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=0.2, random_state=RANDOM_STATE, stratify=y
+            X,
+            y,
+            test_size=TEST_SIZE,
+            random_state=RANDOM_STATE,
+            stratify=y,
         )
-        logger.info(f"Dataset split: Train set size = {len(X_train)}, Test set size = {len(X_test)}")
-        
-        # Fit scaler on training set, then transform both train and test
-        scaler = StandardScaler()
-        X_train_scaled = scaler.fit_transform(X_train)
-        X_test_scaled = scaler.transform(X_test)
-        
-        # MLflow setup
+
+        logger.info(
+            "Train samples: %d | Test samples: %d",
+            len(X_train),
+            len(X_test),
+        )
+
+        # -----------------------------------------------------------------
+        # MLflow
+        # -----------------------------------------------------------------
+
         mlflow.set_experiment(MLFLOW_EXPERIMENT_NAME)
-        
-        run_name = f"isolation_forest_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-        with mlflow.start_run(run_name=run_name) as run:
-            logger.info(f"MLflow Run Active: {run.info.run_id}")
-            
-            # Log parameters
-            mlflow.log_param("model_type", "IsolationForest")
-            mlflow.log_param("contamination", CONTAMINATION)
-            mlflow.log_param("n_estimators", 100)
-            mlflow.log_param("random_state", RANDOM_STATE)
-            mlflow.log_param("features", FEATURE_COLUMNS)
-            mlflow.log_param("dataset_size", len(X))
-            mlflow.log_param("train_size", len(X_train))
-            mlflow.log_param("test_size", len(X_test))
-            
+
+        run_name = (
+            f"isolation_forest_"
+            f"{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        )
+
+        with mlflow.start_run(run_name=run_name):
+
+            # -------------------------------------------------------------
+            # Parameters
+            # -------------------------------------------------------------
+
+            logger.info("Logging parameters to MLflow...")
+
+            mlflow.log_params(
+                {
+                    "model_type": "IsolationForest",
+                    "n_estimators": 100,
+                    "contamination": CONTAMINATION,
+                    "random_state": RANDOM_STATE,
+                    "test_size": TEST_SIZE,
+                    "features": ",".join(FEATURE_COLUMNS),
+                    "training_samples": len(X_train),
+                    "testing_samples": len(X_test),
+                }
+            )
+
+            # -------------------------------------------------------------
             # Train
-            model = train_isolation_forest(X_train_scaled, CONTAMINATION, RANDOM_STATE)
-            
+            # -------------------------------------------------------------
+
+            model = train_isolation_forest(X_train)
+
+            # -------------------------------------------------------------
             # Evaluate
-            metrics = evaluate_model(model, X_test_scaled, y_test)
-            
-            # Log metrics
-            mlflow.log_metric("accuracy", metrics["accuracy"])
-            mlflow.log_metric("precision", metrics["precision"])
-            mlflow.log_metric("recall", metrics["recall"])
-            mlflow.log_metric("f1_score", metrics["f1"])
-            mlflow.log_metric("roc_auc", metrics["roc_auc"])
-            
-            # Log model to MLflow
+            # -------------------------------------------------------------
+
+            metrics = evaluate_model(
+                model,
+                X_test,
+                y_test,
+            )
+
+            # -------------------------------------------------------------
+            # Metrics
+            # -------------------------------------------------------------
+
+            logger.info("Logging metrics to MLflow...")
+
+            mlflow.log_metrics(
+                {
+                    "accuracy": metrics["accuracy"],
+                    "precision": metrics["precision"],
+                    "recall": metrics["recall"],
+                    "f1_score": metrics["f1"],
+                    "roc_auc": metrics["roc_auc"],
+                }
+            )
+
+            # -------------------------------------------------------------
+            # Save Local Model
+            # -------------------------------------------------------------
+
+            MODEL_OUTPUT_DIR.mkdir(
+                parents=True,
+                exist_ok=True,
+            )
+
+            model_path = (
+                MODEL_OUTPUT_DIR
+                / "isolation_forest.pkl"
+            )
+
+            scaler_path = (
+                MODEL_OUTPUT_DIR
+                / "scaler.pkl"
+            )
+
+            joblib.dump(
+                model,
+                model_path,
+            )
+
+            joblib.dump(
+                scaler,
+                scaler_path,
+            )
+
+            logger.info(
+                "Model saved to %s",
+                model_path,
+            )
+
+            logger.info(
+                "Scaler saved to %s",
+                scaler_path,
+            )
+
+            # -------------------------------------------------------------
+            # Log Model to MLflow
+            # -------------------------------------------------------------
+
+            logger.info("Registering model in MLflow...")
+
             mlflow.sklearn.log_model(
                 sk_model=model,
-                artifact_path="isolation_forest_model",
-                registered_model_name="NovaSRE-IsolationForest"
+                artifact_path="model",
+                registered_model_name="NovaSRE-IsolationForest",
             )
-            
-            # Save locally
-            MODEL_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-            model_path = MODEL_OUTPUT_DIR / "isolation_forest.pkl"
-            scaler_path = MODEL_OUTPUT_DIR / "scaler.pkl"
-            
-            joblib.dump(model, model_path)
-            joblib.dump(scaler, scaler_path)
-            
-            logger.info(f"Model saved locally to {model_path}")
-            logger.info(f"Scaler saved locally to {scaler_path}")
-            
-            # Console outputs
-            print("\n" + "="*50)
-            print("TRAINING SUMMARY")
-            print("="*50)
-            print(f"MLflow Run ID: {run.info.run_id}")
-            print(f"Accuracy:      {metrics['accuracy']:.4f}")
-            print(f"Precision:     {metrics['precision']:.4f}")
-            print(f"Recall:        {metrics['recall']:.4f}")
-            print(f"F1 Score:      {metrics['f1']:.4f}")
-            print(f"ROC-AUC:       {metrics['roc_auc']:.4f}")
-            print("\nClassification Report:")
-            print(metrics["classification_report"])
-            print("Confusion Matrix:")
-            print(metrics["confusion_matrix"])
-            print("="*50)
-            
-    except Exception as e:
-        logger.error(f"Error during training process: {e}", exc_info=True)
+
+            # -------------------------------------------------------------
+            # Summary
+            # -------------------------------------------------------------
+
+            run_id = mlflow.active_run().info.run_id
+
+            logger.info("\n" + "=" * 80)
+            logger.info("TRAINING SUMMARY")
+            logger.info("=" * 80)
+
+            logger.info("Run ID     : %s", run_id)
+            logger.info("Model Path : %s", model_path)
+            logger.info("Scaler Path: %s", scaler_path)
+
+            logger.info(
+                "Accuracy   : %.4f",
+                metrics["accuracy"],
+            )
+
+            logger.info(
+                "Precision  : %.4f",
+                metrics["precision"],
+            )
+
+            logger.info(
+                "Recall     : %.4f",
+                metrics["recall"],
+            )
+
+            logger.info(
+                "F1 Score   : %.4f",
+                metrics["f1"],
+            )
+
+            logger.info(
+                "ROC-AUC    : %.4f",
+                metrics["roc_auc"],
+            )
+
+            logger.info("=" * 80)
+
+    except Exception as exc:
+        logger.exception(
+            "Training failed: %s",
+            exc,
+        )
         raise
+
+
+# ---------------------------------------------------------------------
+# Entry Point
+# ---------------------------------------------------------------------
 
 if __name__ == "__main__":
     main()

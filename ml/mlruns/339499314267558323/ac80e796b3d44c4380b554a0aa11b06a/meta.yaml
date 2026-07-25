@@ -1,0 +1,15 @@
+artifact_uri: file:///C:/Users/Tejas%20Burkul/Desktop/final_year/NovaSRE/ml/mlruns/339499314267558323/ac80e796b3d44c4380b554a0aa11b06a/artifacts
+end_time: 1784980821251
+entry_point_name: ''
+experiment_id: '339499314267558323'
+lifecycle_stage: active
+run_id: ac80e796b3d44c4380b554a0aa11b06a
+run_name: lstm_20260725_173014
+run_uuid: ac80e796b3d44c4380b554a0aa11b06a
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1784980820369
+status: 3
+tags: []
+user_id: Tejas Burkul

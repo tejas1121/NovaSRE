@@ -1,0 +1,14 @@
+aliases: []
+creation_timestamp: 1784983181785
+current_stage: None
+description: null
+last_updated_timestamp: 1784983181785
+name: NovaSRE-IsolationForest
+run_id: 9b15419b560340eaa30418a886c3ab7a
+run_link: null
+source: file:///C:/Users/Tejas%20Burkul/Desktop/final_year/NovaSRE/ml/mlruns/339499314267558323/9b15419b560340eaa30418a886c3ab7a/artifacts/model
+status: READY
+status_message: null
+storage_location: file:///C:/Users/Tejas%20Burkul/Desktop/final_year/NovaSRE/ml/mlruns/339499314267558323/9b15419b560340eaa30418a886c3ab7a/artifacts/model
+user_id: null
+version: 2

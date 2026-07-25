@@ -1,15 +1,67 @@
-name: ML Pipeline
+name: ML Retraining Pipeline
 
 on:
   workflow_dispatch:
-  repository_dispatch:
-    types: [retrain-model]
+    inputs:
+      reason:
+        description: 'Reason for retraining'
+        required: true
+        default: 'drift_detected'
+      triggered_by:
+        description: 'What triggered this'
+        required: false
+        default: 'manual'
 
 jobs:
   retrain:
     runs-on: ubuntu-latest
+    
     steps:
-      - name: Checkout code
+      - name: Checkout repo
         uses: actions/checkout@v4
-      - name: Retrain anomaly models
-        run: echo 'Retrain Isolation Forest and LSTM models on drift data'
+
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          cd ml
+          pip install -r requirements.txt
+
+      - name: Generate fresh training data
+        run: |
+          cd ml
+          python data/collect_metrics.py
+        
+      - name: Retrain Isolation Forest
+        run: |
+          cd ml
+          python models/isolation_forest/train.py
+
+      - name: Retrain LSTM
+        run: |
+          cd ml
+          python models/lstm/train.py
+
+      - name: Evaluate models
+        run: |
+          cd ml
+          python models/isolation_forest/evaluate.py
+          python models/lstm/evaluate.py
+
+      - name: Upload model artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: trained-models-${{ github.run_number }}
+          path: |
+            ml/models/isolation_forest/saved/
+            ml/models/lstm/saved/
+          retention-days: 30
+
+      - name: Summary
+        run: |
+          echo "✅ Retraining complete"
+          echo "Triggered by: ${{ github.event.inputs.triggered_by }}"
+          echo "Reason: ${{ github.event.inputs.reason }}"
