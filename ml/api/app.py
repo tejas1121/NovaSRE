@@ -1,17 +1,13 @@
 import logging
 from pathlib import Path
 from contextlib import asynccontextmanager
+
 import pandas as pd
 import numpy as np
 from fastapi import FastAPI, HTTPException, status
 
-# Import schemas and model loader using flexible package imports
-try:
-    from ml.api.schemas import PredictionRequest, PredictionResponse
-    from ml.api.model_loader import ModelLoader
-except ImportError:
-    from schemas import PredictionRequest, PredictionResponse
-    from model_loader import ModelLoader
+from api.schemas import PredictionRequest, PredictionResponse
+from api.model_loader import ModelLoader
 
 # Configure logger
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -85,7 +81,7 @@ def health_check():
 def predict(request: PredictionRequest):
     """
     Inference endpoint for telemetry anomaly detection.
-    
+
     Workflow:
     1. Parse and log request data.
     2. Convert percentage inputs (0-100) to decimal (0-1) if applicable.
@@ -118,7 +114,7 @@ def predict(request: PredictionRequest):
         cpu = request.cpu_usage / 100.0 if request.cpu_usage > 1.0 else request.cpu_usage
         mem = request.memory_usage / 100.0 if request.memory_usage > 1.0 else request.memory_usage
         err = request.error_rate / 100.0 if request.error_rate > 1.0 else request.error_rate
-        
+
         # Latency normalization: latency_ms / 5000 as done during training
         latency_norm = request.latency_ms / 5000.0
 
