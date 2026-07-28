@@ -1,5 +1,16 @@
-FROM python:3.10-slim
+FROM python:3.11-slim
+
 WORKDIR /app
-COPY . /app
+
+COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-CMD ["python", "sre_agent.py"]
+
+COPY . .
+
+EXPOSE 9000
+
+ENV K8S_MOCK_MODE=false
+ENV K8S_NAMESPACE=default
+ENV CONFIDENCE_THRESHOLD=0.85
+
+CMD ["uvicorn", "sre_agent:app", "--host", "0.0.0.0", "--port", "9000"]

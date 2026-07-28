@@ -1,6 +1,12 @@
 # Dependencies
 node_modules/
+
+# Virtual environments
 venv/
+venv_old/
+lstm_env/
+
+# Environment variables
 .env
 .env.*
 
@@ -13,13 +19,15 @@ __pycache__/
 # Logs
 *.log
 
-# OS files
-.DS_Store
-Thumbs.db
+# MLflow
+mlruns/
 
 # Build output
 /dist/
 /build/
 .coverage
 *.zip
-venv/
+
+# OS files
+.DS_Store
+Thumbs.db
