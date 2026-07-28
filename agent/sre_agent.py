@@ -8,7 +8,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, Optional
 from dotenv import load_dotenv
 
-from langchain_openai import ChatOpenAI
+from langchain_groq import ChatGroq
 from langchain.agents import AgentExecutor, create_openai_functions_agent
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import SystemMessage
@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 DASHBOARD_API_URL = os.getenv(
     "DASHBOARD_API_URL",
-    "http://localhost:5000/api"
+    "http://localhost:5001/api"
 )
 CONFIDENCE_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", "0.85"))
 CACHE_DURATION_MIN = int(os.getenv("CACHE_DURATION_MIN", "5"))
@@ -186,7 +186,7 @@ def _build_agent() -> Optional[AgentExecutor]:
 
     try:
         llm = ChatOpenAI(
-            model="gpt-4o-mini",
+            model="llama-3.3-70b-versatile",
             temperature=0,
             max_tokens=MAX_TOKENS,
             api_key=OPENAI_API_KEY
